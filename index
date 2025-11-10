@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>IDV Assignment 3 — Jasleena (Fixed)</title>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <style>
+    body { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background:#f7f7fb; color:#1f2937; text-align:center; margin:0; padding:24px;}
+    h1 { margin:0 0 6px 0; font-size:20px; }
+    p { margin:0 0 18px 0; color:#4b5563; font-size:13px; }
+    table { margin:24px auto; border-collapse:collapse; }
+    td { padding:14px; vertical-align:top; }
+    svg { width:320px; height:220px; background:white; border-radius:8px; box-shadow:0 6px 18px rgba(16,24,40,0.06); overflow:visible; }
+    .label { font-weight:600; margin-top:8px; font-size:13px; color:#111827; }
+    .small { font-size:11px; color:#6b7280; margin-top:4px; }
+  </style>
+</head>
+<body>
+  <h1>IDV Assignment 3 — Jasleena</h1>
+  <p>Five data-driven D3 chart animations. Click / hover where indicated.</p>
+
+  <table>
+    <tr>
+      <td>
+        <svg id="barChart" viewBox="0 0 320 220" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="label">1️⃣ Daily Sales — Click to vary</div>
+        <div class="small">Click the chart to randomize bar heights (keeps proportions consistent).</div>
+      </td>
+      <td>
+        <svg id="lineChart" viewBox="0 0 320 220"></svg>
+        <div class="label">2️⃣ Website Visitors — Hover to pulse</div>
+      </td>
+      <td>
+        <svg id="scatterPlot" viewBox="0 0 320 220"></svg>
+        <div class="label">3️⃣ Price vs Rating — Click to re-style</div>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <svg id="pieChart" viewBox="0 0 320 220"></svg>
+        <div class="label">4️⃣ Market Share — Hover to spin</div>
+      </td>
+      <td>
+        <svg id="areaChart" viewBox="0 0 320 220"></svg>
+        <div class="label">5️⃣ Monthly Revenue — Click to update</div>
+      </td>
+    </tr>
+  </table>
+
+  <script>
+    // Shared diagram size and margins
+    const W = 320, H = 220;
+    const M = {top: 20, right: 16, bottom: 36, left: 42};
+
+    // ------------------------
+    // 1) BAR CHART — Daily sales
+    // ------------------------
+    (function(){
+      const svg = d3.select("#barChart");
+      const chartW = W - M.left - M.right;
+      const chartH = H - M.top - M.bottom;
+
+      const data = [
+        {day:"Mon", sales:150},
+        {day:"Tue", sales:200},
+        {day:"Wed", sales:170},
+        {day:"Thu", sales:220},
+        {day:"Fri", sales:260},
+        {day:"Sat", sales:300},
+        {day:"Sun", sales:230}
+      ];
+
+      const x = d3.scaleBand().domain(data.map(d=>d.day)).range([M.left, M.left + chartW]).padding(0.18);
+      const y = d3.scaleLinear().domain([0, d3.max(data,d=>d.sales)*1.12]).range([M.top + chartH, M.top]);
+
+      // axis groups with classes
+      svg.append("g").attr("class","axis x-axis").attr("transform", `translate(0,${M.top + chartH})`);
+      svg.append("g").attr("class","axis y-axis").attr("transform", `translate(${M.left},0)`);
+
+      svg.select(".x-axis").call(d3.axisBottom(x));
+      svg.select(".y-axis").call(d3.axisLeft(y).ticks(5));
+
+      // bars initial (grow from 0)
+      const bars = svg.selectAll("rect.bar")
+        .data(data)
+        .enter().append("rect")
+        .attr("class","bar")
+        .attr("x", d=>x(d.day))
+        .attr("width", x.bandwidth())
+        .attr("y", y(0))
+        .attr("height", 0)
+        .attr("fill", "#4f46e5");
+
+      bars.transition().duration(900)
+        .attr("y", d=>y(d.sales))
+        .attr("height", d=>y(0)-y(d.sales));
+
+      // click: compute one factor per datum so y & height remain consistent
+      svg.on("click", () => {
+        // create new scaled sales that are plausibly changed
+        const newSales = data.map(d => Math.round(d.sales * (0.6 + Math.random()*0.9)));
+        // update domain to avoid clipping
+        y.domain([0, d3.max(newSales)*1.12]);
+        svg.select(".y-axis").transition().duration(700).call(d3.axisLeft(y).ticks(5));
+        // transition bars using newSales array
+        bars.data(newSales)
+          .transition().duration(900)
+          .attr("y", (d,i)=> y(newSales[i]))
+          .attr("height", (d,i)=> y(0) - y(newSales[i]));
+      });
+    })();
+
+    // ------------------------
+    // 2) LINE CHART — Monthly visitors (hover pulse)
+    // ------------------------
+    (function(){
+      const svg = d3.select("#lineChart");
+      const data = [
+        {m:"Jan", v:1200},{m:"Feb", v:1500},{m:"Mar", v:1700},{m:"Apr", v:1600},
+        {m:"May", v:2100},{m:"Jun", v:2300},{m:"Jul", v:2500},{m:"Aug", v:2400},
+        {m:"Sep", v:2600},{m:"Oct", v:2800},{m:"Nov", v:3000},{m:"Dec", v:3200}
+      ];
+      const x = d3.scalePoint().domain(data.map(d=>d.m)).range([M.left, W - M.right]);
+      const y = d3.scaleLinear().domain([0, d3.max(data,d=>d.v)*1.12]).range([H - M.bottom, M.top]);
+
+      svg.append("g").attr("class","axis x-axis").attr("transform", `translate(0,${H - M.bottom})`).call(d3.axisBottom(x).tickSizeOuter(0));
+      svg.append("g").attr("class","axis y-axis").attr("transform", `translate(${M.left},0)`).call(d3.axisLeft(y).ticks(4));
+
+      const line = d3.line().x(d=>x(d.m)).y(d=>y(d.v)).curve(d3.curveMonotoneX);
+      const path = svg.append("path").datum(data).attr("d", line).attr("fill","none").attr("stroke","#16a34a").attr("stroke-width",3).attr("stroke-linejoin","round").attr("stroke-linecap","round");
+
+      // draw small circles for points
+      svg.selectAll("circle.point").data(data).enter().append("circle")
+        .attr("class","point")
+        .attr("cx", d=>x(d.m))
+        .attr("cy", d=>y(d.v))
+        .attr("r", 3.6)
+        .attr("fill","#16a34a");
+
+      svg.on("mouseover", () => {
+        path.transition().duration(600).attr("stroke","#84cc16").attr("stroke-width",6)
+          .transition().duration(600).attr("stroke","#16a34a").attr("stroke-width",3);
+      });
+    })();
+
+    // ------------------------
+    // 3) SCATTER PLOT — Price vs Rating
+    // ------------------------
+    (function(){
+      const svg = d3.select("#scatterPlot");
+      // generate 20 product points (price 10-100, rating 1.0-5.0)
+      const points = d3.range(20).map(()=>({ price: +(Math.random()*90 + 10).toFixed(0), rating: +(Math.random()*4 + 1).toFixed(1) }));
+
+      const x = d3.scaleLinear().domain([0, 110]).range([M.left, W - M.right]);
+      const y = d3.scaleLinear().domain([0, 5.5]).range([H - M.bottom, M.top]);
+
+      svg.append("g").attr("transform", `translate(0,${H - M.bottom})`).call(d3.axisBottom(x).ticks(5).tickFormat(d=>"US$"+d));
+      svg.append("g").attr("transform", `translate(${M.left},0)`).call(d3.axisLeft(y).ticks(5));
+
+      const sel = svg.selectAll("circle.dot").data(points).enter().append("circle")
+        .attr("class","dot")
+        .attr("cx", d=>x(d.price))
+        .attr("cy", d=>y(d.rating))
+        .attr("r", 5)
+        .attr("fill", "#dc2626")
+        .attr("opacity", 0.95);
+
+      // on click: slightly jitter positions and change sizes and colors smoothly
+      svg.on("click", () => {
+        const newPts = points.map(p => ({ price: Math.round(Math.max(5, p.price * (0.85 + Math.random()*0.4))), rating: +(Math.min(5, Math.max(1, p.rating + (Math.random()-0.5)*0.8)).toFixed(1)) }));
+        // update scales if needed (we'll keep same domain to keep chart stable)
+        sel.data(newPts)
+          .transition().duration(900)
+          .attr("cx", d=>x(d.price))
+          .attr("cy", d=>y(d.rating))
+          .attr("r", ()=>Math.random()*6 + 3)
+          .attr("fill", ()=> d3.schemeTableau10[Math.floor(Math.random()*10)]);
+      });
+    })();
+
+    // ------------------------
+    // 4) PIE CHART — Market share
+    // ------------------------
+    (function(){
+      const svg = d3.select("#pieChart");
+      const centerX = W/2, centerY = H/2 - 6; // center of the pie inside svg
+      const group = svg.append("g").attr("class","pieGroup").attr("transform", `translate(${centerX},${centerY})`);
+      const data = [
+        {company:"A", share:30},
+        {company:"B", share:20},
+        {company:"C", share:25},
+        {company:"D", share:15},
+        {company:"E", share:10}
+      ];
+      const color = d3.scaleOrdinal(d3.schemeTableau10);
+      const pie = d3.pie().value(d=>d.share).sort(null);
+      const arc = d3.arc().innerRadius(0).outerRadius(72);
+
+      group.selectAll("path").data(pie(data)).enter().append("path")
+        .attr("d", arc)
+        .attr("fill", (d,i)=>color(i))
+        .attr("stroke","#fff").attr("stroke-width",1.5);
+
+      // simple labels (company initials) placed outside
+      group.selectAll("text")
+        .data(pie(data))
+        .enter().append("text")
+        .attr("transform", d=> `translate(${arc.centroid(d).map((v,i)=> v*1.4)})`)
+        .attr("text-anchor","middle")
+        .attr("dy","0.35em")
+        .style("font-size","11px")
+        .style("fill","#111827")
+        .text(d=>d.data.company);
+
+      // hover rotates group around its own center: animate transform from translate(...) rotate(a)
+      d3.select("#pieChart").on("mouseover", () => {
+        group.transition().duration(1000)
+          .attrTween("transform", () => {
+            return t => `translate(${centerX},${centerY}) rotate(${360 * t})`;
+          });
+      });
+    })();
+
+    // ------------------------
+    // 5) AREA CHART — Monthly revenue
+    // ------------------------
+    (function(){
+      const svg = d3.select("#areaChart");
+      let data = [
+        {m:"Jan", rev:5000},{m:"Feb", rev:7000},{m:"Mar", rev:6500},{m:"Apr", rev:8000},
+        {m:"May", rev:9000},{m:"Jun", rev:8500},{m:"Jul", rev:9500},{m:"Aug", rev:10000},
+        {m:"Sep", rev:11000},{m:"Oct", rev:12000},{m:"Nov", rev:13000},{m:"Dec", rev:14000}
+      ];
+
+      const x = d3.scalePoint().domain(data.map(d=>d.m)).range([M.left, W - M.right]);
+      let y = d3.scaleLinear().domain([0, d3.max(data,d=>d.rev)*1.12]).range([H - M.bottom, M.top]);
+
+      // axis groups with classes for targeted updates
+      svg.append("g").attr("class","x-axis").attr("transform", `translate(0,${H - M.bottom})`).call(d3.axisBottom(x).tickSizeOuter(0));
+      svg.append("g").attr("class","y-axis").attr("transform", `translate(${M.left},0)`).call(d3.axisLeft(y).ticks(4).tickFormat(d=>"$"+(d/1000)+"k"));
+
+      const areaGen = d3.area().x(d=>x(d.m)).y0(y(0)).y1(d=>y(d.rev)).curve(d3.curveMonotoneX);
+      const path = svg.append("path").datum(data).attr("d", areaGen).attr("fill","#38bdf8").attr("opacity",0.88);
+
+      // click: randomize revenue around baseline but consistently update y-axis and area
+      svg.on("click", () => {
+        data = data.map(d => ({m:d.m, rev: Math.round(d.rev * (0.75 + Math.random()*0.6))}));
+        // update y domain and axis
+        y = d3.scaleLinear().domain([0, d3.max(data,d=>d.rev)*1.12]).range([H - M.bottom, M.top]);
+        svg.select(".y-axis").transition().duration(700).call(d3.axisLeft(y).ticks(4).tickFormat(d=>"$"+(d/1000)+"k"));
+        // update area generator (uses new y)
+        const newArea = d3.area().x(d=>x(d.m)).y0(y(0)).y1(d=>y(d.rev)).curve(d3.curveMonotoneX);
+        path.datum(data).transition().duration(1000).attr("d", newArea);
+      });
+
+    })();
+
+  </script>
+</body>
+</html>
